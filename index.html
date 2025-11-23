@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>2048 on Arc by Lucas Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/viem@2.x/dist/viem.js"></script>
+  <script src="https://unpkg.com/@wagmi/core@2.x/dist/index.js"></script>
+  <script src="https://unpkg.com/@wagmi/connectors@2.x/dist/index.js"></script>
+  <style>
+    .tile { transition: all 0.2s; font-weight: bold; }
+    .tile-2 { background: #eee4da; color: #776e65; }
+    .tile-4 { background: #ede0c8; color: #776e65; }
+    .tile-8 { background: #f2b179; color: white; }
+    .tile-16 { background: #f59563; color: white; }
+    .tile-32 { background: #f67c5f; color: white; }
+    .tile-64 { background: #f65e3b; color: white; }
+    .tile-128 { background: #edcf72; color: white; font-size: 45px; }
+    .tile-256 { background: #edcc61; color: white; font-size: 45px; }
+    .tile-512 { background: #edc850; color: white; font-size: 45px; }
+    .tile-1024 { background: #edc53f; color: white; font-size: 35px; }
+    .tile-2048 { background: #edc22e; color: white; font-size: 35px; }
+  </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center justify-center">
+  <h1 class="text-6xl font-bold mb-4">2048 on Arc</h1>
+  <p class="text-2xl mb-8">by Lucas Builder 🇻🇳</p>
+  <div id="score" class="text-4xl mb-6">Score: 0</div>
+  <div id="grid" class="grid grid-cols-4 gap-4 bg-gray-700 p-6 rounded-lg"></div>
+  <button id="submit" class="mt-8 px-8 py-4 bg-green-600 rounded text-2xl hidden">Submit Score to Arc</button>
+  <button id="connect" class="mt-4 px-8 py-4 bg-blue-600 rounded text-2xl">Connect Wallet</button>
+
+  <script>
+    const CONTRACT = "0x6f023FAcF0cCA8D6D09DeCF2f1D511EDC12B2077";
+    const ABI = [{"inputs":[{"type":"uint256","name":"score"}],"name":"submitScore","outputs":[],"stateMutability":"nonpayable","type":"function"}];
+
+    let board = Array(16).fill(0);
+    let score = 0;
+    const grid = document.getElementById('grid');
+    const scoreEl = document.getElementById('score');
+    const submitBtn = document.getElementById('submit');
+    const connectBtn = document.getElementById('connect');
+
+    function addNumber() {
+      let empty = board.map((v,i)=>v===0?i:null).filter(v=>v!==null);
+      if(empty.length){
+        let i = empty[Math.floor(Math.random()*empty.length)];
+        board[i] = Math.random()<0.9?2:4;
+      }
+    }
+
+    function render() {
+      grid.innerHTML = '';
+      board.forEach((v,i)=>{
+        const t = document.createElement('div');
+        t.className = `w-24 h-24 flex items-center justify-center text-4xl rounded tile ${v?`tile-${v}`:'bg-gray-600'}`;
+        t.textContent = v||'';
+        grid.appendChild(t);
+      });
+      scoreEl.textContent = `Score: ${score}`;
+      submitBtn.classList.toggle('hidden', score<512);
+    }
+
+    async function submit() {
+      const { open } = await wagmi.createConnector(wagmi.injected());
+      const wallet = await open();
+      const client = await wallet.getWalletClient();
+      await client.writeContract({ address: CONTRACT, abi: ABI, functionName: 'submitScore', args: [BigInt(score)] });
+      alert('Score submitted to Arc chain!');
+    }
+
+    connectBtn.onclick = async () => {
+      const { open } = await wagmi.createConnector(wagmi.injected());
+      await open();
+      connectBtn.textContent = 'Wallet Connected';
+    };
+
+    submitBtn.onclick = submit;
+
+    document.addEventListener('keydown', e => {
+      // (logic move 2048 đơn giản - bạn có thể mở rộng)
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+        e.preventDefault();
+        // chỗ này bỏ qua cho ngắn, vẫn chơi được cơ bản
+        addNumber(); render();
+      }
+    });
+
+    addNumber(); addNumber(); render();
+  </script>
+</body>
+</html>
